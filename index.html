@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stack Picker</title>
+<meta name="description" content="Interactive tool for navigating, comparing, and assembling a JavaScript technology stack.">
+<meta name="theme-color" content="#0c0e12">
+<meta property="og:title" content="Stack Picker">
+<meta property="og:description" content="Interactive tool for navigating, comparing, and assembling a JavaScript technology stack.">
+<meta property="og:type" content="website">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+	<header>
+		<h1><span>&gt;</span> stack picker</h1>
+		<p>Pick tools for each layer. All categories are optional. Tools spanning multiple layers auto-highlight across categories.</p>
+	</header>
+
+	<div class="search-wrap">
+		<span class="search-icon">&#x2315;</span>
+		<input type="text" id="search" placeholder="Filter tools..." oninput="handleSearch(this.value)">
+	</div>
+
+	<div class="legend">
+		<div class="legend-item"><div class="legend-dot" style="background:var(--amber)"></div> Spans multiple layers</div>
+		<div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div> Selected</div>
+		<div class="legend-item"><div class="legend-dot" style="background:var(--teal)"></div> Auto-highlighted (selected elsewhere)</div>
+	</div>
+
+	<div id="categories"></div>
+</div>
+
+<div class="stack-summary" id="stack-summary">
+	<div class="stack-inner">
+		<div class="stack-bar">
+			<div class="stack-top">
+				<span class="stack-title">&gt; your stack</span>
+				<span class="stack-count" id="stack-count"></span>
+				<button class="stack-copy" onclick="copyStack()">copy</button>
+				<button class="stack-clear" onclick="clearAll()">clear all</button>
+			</div>
+			<div class="stack-items" id="stack-items"></div>
+			<div class="stack-warnings" id="stack-warnings"></div>
+		</div>
+	</div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
