@@ -1,0 +1,14 @@
+{
+  "enabledPlugins": {
+    "claude-md-management@claude-plugins-official": true,
+    "playwright@claude-plugins-official": true
+  },
+  "permissions": {
+    "allow": [
+      "WebFetch", "WebSearch"
+    ]
+  },
+  "attribution": {
+    "commit": ""
+  }
+}

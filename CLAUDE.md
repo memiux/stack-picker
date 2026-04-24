@@ -5,35 +5,42 @@ Interactive tool for navigating, comparing, and assembling a JavaScript technolo
 ## Project structure
 
 ```
-index.html      # HTML shell: meta tags, links to CSS/JS, page skeleton
-styles.css      # All CSS (~470 lines). Dark theme, custom properties, responsive
-app.js          # All JS logic (~790 lines). Data, state, rendering, interactions
-favicon.svg     # SVG favicon (accent-colored > caret)
-Makefile        # Dev server: `make serve`
-README.md       # Project README
-LICENSE         # MIT license
-CLAUDE.md       # This file
+index.html          # HTML shell: meta tags (SEO, OG, Twitter cards), links to CSS/JS, page skeleton
+styles.css          # All CSS (~738 lines). Dark theme, custom properties, responsive
+data.js             # Catalog data: CATEGORIES, TOOLS, URLS, CONFLICTS, NOTES. CATALOG_UPDATED_AT stamp at top.
+app.js              # All JS logic (~647 lines). State, rendering, interactions
+favicon.svg         # SVG favicon (accent-colored > caret)
+og-image.png        # Open Graph screenshot
+screenshot.js       # Playwright script to capture og-image.png (`make screenshot`)
+Makefile            # Dev server: `make serve`; `make screenshot` regenerates og-image.png
+CNAME               # Custom domain for GitHub Pages
+README.md           # Project README
+LICENSE             # MIT license
+CLAUDE.md           # This file
+.nojekyll           # Disables Jekyll processing on GitHub Pages
+.gitignore          # OS artifacts, node_modules
+.github/workflows/pages.yml  # GitHub Actions: auto-deploy to GitHub Pages on push to main
 ```
 
 ## Architecture
 
 Three files compose the app:
 
-1. **`styles.css`** — Dark theme with CSS custom properties. JetBrains Mono for UI chrome, DM Sans for body. Color system uses named vars (`--accent`, `--green`, `--amber`, `--coral`, `--pink`, `--teal`) each with a solid and `-dim` (alpha) variant. Per-category chip colors are defined as `.sc-{categoryId}` classes.
+1. **`styles.css`** — Dark theme with CSS custom properties. JavaScript-inspired palette: pure charcoal base (`#111111`/`#1a1a1a`), JS yellow accent (`#F7DF1E`), Node.js green (`#56C870`), React cyan (`#61DAFB`) for cross-highlight, orange (`#FF9800`) for warnings. Inter for all UI text (loaded via Google Fonts alongside DM Sans). All borders are 2px. Color system uses named vars (`--accent`, `--green`, `--amber`, `--teal`) each with a solid and `-dim` (alpha) variant. Stack chips use `.stack-group-chips .stack-chip` for uniform accent coloring — there is no per-category `.sc-{id}` class system.
 
-2. **`index.html`** — Static skeleton: search input, `#categories` container (populated by JS), and the fixed-bottom `#stack-summary` bar containing `#stack-items` and `#stack-warnings`. Includes meta tags for SEO and Open Graph.
+2. **`index.html`** — Static skeleton: search input, `#categories` container (populated by JS), the fixed-bottom `#stack-summary` bar, and the `#detail-overlay` / `#detail-sheet` bottom sheet used for tool details. Includes meta tags for SEO and Open Graph.
 
 3. **`app.js`** — All logic. No framework, no modules, plain DOM manipulation via `innerHTML` re-renders. Key data structures and functions described below.
 
 ### Data structures
 
-All defined as `const` at the top of `app.js`:
+All defined as `const` in `data.js`:
 
-- **`CATEGORIES`** — Array of `{ id, name, desc }`. 22 categories. The `id` is used as the key everywhere (selections, CSS classes, conflict rules). Order here determines display order and copy-text order.
+- **`CATEGORIES`** — Array of `{ id, name, desc }`. 24 categories. The `id` is used as the key everywhere (selections, CSS classes, conflict rules). Order here determines display order and copy-text order.
 
-- **`TOOLS`** — Array of `{ name, layers[], desc, alts }`. 163 tools. `layers` is an array of category IDs this tool belongs to. Multi-layer tools get an amber overlap dot and auto-select/highlight across all their categories.
+- **`TOOLS`** — Array of `{ name, layers[], desc, alts }`. ~190 tools. `layers` is an array of category IDs this tool belongs to. Multi-layer tools auto-select/highlight across all their categories.
 
-- **`URLS`** — Object mapping tool name → homepage URL string. Every tool in TOOLS should have a corresponding entry. Displayed in the right-click detail pane as a clickable link (`target="_blank"`).
+- **`URLS`** — Object mapping tool name → homepage URL string. Every tool in TOOLS should have a corresponding entry. Displayed in the detail bottom sheet as a clickable link (`target="_blank"`).
 
 - **`CONFLICTS`** — Array of rule objects, ~50 rules. Each rule has:
 	- `tool`: the tool name this rule applies to (must match a TOOLS entry)
@@ -41,6 +48,7 @@ All defined as `const` at the top of `app.js`:
 	- `requiresAny`: same as `requires`, used for looser dependencies (e.g. Apollo Server needs any server framework)
 	- `warns`: array of tool names — selecting both triggers an overlap warning
 	- `requiresNone`: boolean — informational, no dependency check (e.g. Supabase Auth)
+	- `conflictsWithAny`: array of tool names — tool is incompatible with all of them (e.g. Qwik conflicts with React/Vue/Svelte)
 	- `msg`: human-readable explanation shown in the warning
 
 - **`NOTES`** — Object mapping category ID → guidance string. One short opinionated note per category shown at the top of the expanded category body.
@@ -49,35 +57,54 @@ All defined as `const` at the top of `app.js`:
 
 - `selections` — Object of `{ [categoryId]: Set<toolName> }`. A tool can appear in multiple category sets simultaneously (no deduplication).
 - `expandedCats` — `Set<categoryId>`. Which categories are open. Starts with `runtime`, `ui`, `meta`.
-- `focusedTool` — `string | null`. Currently right-clicked tool showing detail pane.
+- `focusedTool` — `string | null`. Tool whose details are shown in the bottom sheet overlay.
 - `searchQuery` — `string`. Filters tools across all categories.
+- `pendingFocus` — `object | null`. Queued focus target (type + catId/tool) restored after the next `render()` DOM rebuild.
 
 ### Key functions
 
 - `render()` — Full re-render. Rebuilds `#categories` innerHTML and updates the stack summary bar + warnings. Called after every state change.
+- `renderStack(scrollToKey?)` — Updates only the stack summary bar + warnings. Called by `toggleSelection()` for live feedback without full re-render. Pass a `catId:toolName` key to auto-scroll to the chip.
 - `toggleSelection(catId, toolName)` — Select/deselect. When selecting a multi-layer tool, auto-adds to all its categories. When deselecting, removes from all.
 - `removeFromStackCat(catId, toolName)` — Removes a tool from one specific category only (the `×` button on stack chips).
-- `removeFromStack(toolName)` — Removes from all categories (used internally).
 - `getWarnings()` — Evaluates all CONFLICTS rules against current selections. Returns array of `{ tool, msg, type }`.
-- `copyStack()` — Generates one line per category with selections, copies to clipboard. No deduplication — a multi-layer tool appears under every category it was selected in.
-- `setFocus(toolName)` — Toggles detail pane (triggered by right-click / contextmenu).
-- `handleSearch(query)` — Filters + auto-expands matching categories.
+- `copyStack()` — Generates one line per category with selections, copies to clipboard. No deduplication — a multi-layer tool appears under every category it was selected in. Triggers `spawnParticles()` animation.
+- `setFocus(toolName)` — Opens/closes the `#detail-overlay` bottom sheet. Does NOT call `render()` — directly manipulates the overlay DOM to avoid layout reflow. Pass `null` or the currently focused tool to close.
+- `toggleAllCategories()` — Expands all categories if any are collapsed; collapses all otherwise.
+- `scrollToCategory(catId)` — Expands a category (if collapsed) then scrolls it into view.
+- `toggleCategory(catId)` — Toggles a single category open/closed; called by category header click handlers.
+- `clearSearch()` — Clears the search input and resets `searchQuery` state.
+- `openShortcuts()` / `closeShortcuts()` — Shows/hides the `#shortcuts-overlay` keyboard help modal.
+- `spawnParticles(x, y)` — Confetti-like particle burst animation triggered on stack copy.
+- `icon(name)` — Returns SVG markup for a named icon from the `ICON_PATHS` map (chevronRight, externalLink, x, triangleAlert, infoCircle).
+- `fuzzyScore(query, tool)` — Ranks a tool against a search query. Returns 0–100; 0 means no match. Checks name, description, acronym, and fuzzy subsequence.
+- `handleSearch(query)` — Fuzzy-matches tools and auto-expands matching categories.
+- `handlePillKey(event, catId, toolName)` — Keyboard handler for pills: Enter toggles selection, Space toggles detail pane, arrows navigate.
+- `handleHeaderKey(event, catId)` — Keyboard handler for category headers: Enter/Space toggles open, arrows navigate between headers and into pills.
 
 ### UI interactions
 
-- **Left-click pill** → toggle selection in that category
-- **Right-click pill** → show/hide detail pane (description, layers, alternatives, homepage link)
+- **Left-click pill** (or **Enter**) → toggle selection in that category
+- **ⓘ button on pill** (or **Space**) → open detail bottom sheet (description, layers, alternatives, homepage link)
+- **Tab** → navigate between tool pills (pills have `tabindex="0"` and `role="button"`)
+- **Arrow keys** → navigate between pills (Left/Right), between headers (Up/Down), from header into pills (Right), from pills to header (Up)
+- **`/`** → focus the search input (when not already in an input)
+- **`?`** → open the keyboard shortcuts help modal
+- **Escape** → close detail pane / shortcuts modal, or clear/blur search
 - **Stack bar** (fixed bottom) → appears when ≥1 tool selected. Shows all selections grouped by category with colored chips. `×` removes from that category only.
 - **Copy button** → copies stack as text to clipboard, one line per category
 - **Clear all** → resets everything
-- **Search** → filters tools by name, description, or layer ID
+- **Search** → fuzzy-matches tools by name, description, acronym, and layer ID using a ranked scoring algorithm
 - **Cross-highlighting** — if a tool is selected in one category, it gets a teal border in all other categories it belongs to
+- **Keyboard shortcuts modal** — `#shortcuts-overlay` / `#shortcuts-sheet` overlay listing all keybindings. Triggered by `?` key or the fixed `#help-btn` button (bottom-right corner).
 
 ### Responsive behavior
 
-- `max-width: 960px` centered layout
-- Mobile breakpoint at 640px hides category descriptions
-- Stack summary bar has `max-height: 40vh` with internal scroll
+- `max-width: 1140px` centered layout
+- Mobile breakpoint at 768px: hides category descriptions, reduces padding, `max-height: 25vh` on stack items, wraps stack-top buttons
+- Desktop: stack summary items have `max-height: 60vh` with internal scroll
+- All `:hover` rules are wrapped in `@media (hover: hover)` to prevent stuck-hover on touch devices
+- Detail sheet: fixed bottom sheet on mobile, centered floating card on desktop (≥768px). Backdrop click or Escape closes it.
 - `ResizeObserver` + `requestAnimationFrame` dynamically adjusts page bottom padding to prevent stack bar from covering content
 
 ## Code style
@@ -92,26 +119,51 @@ All defined as `const` at the top of `app.js`:
 
 - **No deduplication** — tools appear in every selected category in both the stack bar and copied text. This is intentional so users see at a glance which tool covers each layer.
 - **Dark theme only** — no light mode toggle currently. All colors are hardcoded dark values, not CSS `prefers-color-scheme`.
-- **Right-click for details** — unconventional but avoids cluttering the UI with expand buttons. The `contextmenu` event is intercepted.
+- **ⓘ info button for details** — small icon appended inside each pill. Hidden until pill hover on desktop (`@media (hover: hover)`), always subtly visible (opacity 0.65) on touch. Opens a fixed bottom sheet so no layout reflow occurs.
+- **Stack chips use uniform accent color** — `.stack-group-chips .stack-chip` applies `--blush`/`--blush-dim` (soft JS yellow) to all stack bar chips. There is no per-category color system. The chips container class is `stack-group-chips` (not `stack-chips`). The × remove button inside each chip uses class `.chip-remove`.
+- **`--pink`/`--pink-dim` and `--coral`/`--coral-dim` do not exist** — these vars were removed when the per-category `.sc-{id}` color system was dropped. The semantic palette is `--accent`, `--green`, `--amber`, `--teal` only (plus `--blush` for stack chips and `--red` for errors). The entire color system lives in the `:root` block of `styles.css` — a palette swap only requires editing that block.
 - **innerHTML re-renders** — the entire categories DOM is rebuilt on each render(). This is fine for the current scale (~200 elements). If performance becomes an issue, switch to targeted DOM updates.
+- **Detail sheet is outside render()** — `setFocus()` writes directly to `#detail-sheet` innerHTML and toggles `.open` on `#detail-overlay`. This avoids flickering and scroll-jump caused by inline expansion inside the categories list.
 
 ## Adding new tools
 
-1. Add entry to `TOOLS` array in `app.js` with `{ name, layers: [...], desc, alts }`
-2. Add homepage URL to `URLS` map in `app.js`
+1. Add entry to `TOOLS` array in `data.js` with `{ name, layers: [...], desc, alts }`
+2. Add homepage URL to `URLS` map in `data.js`
 3. If the tool has framework dependencies, add a rule to `CONFLICTS`
-4. If it belongs to a new category, add the category to `CATEGORIES`, add a `NOTES` entry, and add a `.sc-{id}` CSS class in `styles.css` with appropriate colors
+4. If it belongs to a new category, add the category to `CATEGORIES` and add a `NOTES` entry
 
 ## Adding new categories
 
-1. Add to `CATEGORIES` array in `app.js` (order matters — it's the display order)
-2. Add a `.sc-{id}` CSS class in `styles.css` following the pattern: `background: var(--{color}-dim); color: var(--{color});`
-3. Add a `NOTES[id]` entry with brief guidance
-4. Add tools with the new category ID in their `layers` array
+1. Add to `CATEGORIES` array in `data.js` (order matters — it's the display order)
+2. Add a `NOTES[id]` entry in `data.js` with brief guidance
+3. Add tools with the new category ID in their `layers` array
+
+## Color states (pills & stack chips)
+
+Four visual states, applied identically to `.pill` and `.stack-chip`:
+
+| State | Classes | Color |
+|---|---|---|
+| Default | `.pill` | gray |
+| Selected (single-layer) | `.pill.selected` | yellow (`--accent`) |
+| Selected (multi-layer) | `.pill.selected.multi-layer` | amber (`--amber`) |
+| Cross-highlighted | `.pill.cross-highlight` | teal (`--teal`) |
+
+**Class order matters** — `.pill.selected.multi-layer` must come after `.pill.selected` in `styles.css` to override correctly.
+
+Stack chips use `.stack-group-chips .stack-chip` (single-layer = yellow) and `.stack-group-chips .stack-chip.multi-layer` (amber). No cross-highlight state for chips.
+
+`multi-layer` class is assigned when `tool.layers.length > 1` and the tool is selected. Applied in both `render()` and the live-update path in `toggleSelection()`.
+
+To test cross-highlight: select a multi-layer tool, then remove it from one category via the stack bar `×` button — the pill in that category turns teal while remaining selected in others.
 
 ## Development
 
 Run `make serve` to start a local preview server at `http://localhost:8000`.
+
+`make screenshot` regenerates `og-image.png` using Playwright. Playwright must be cached first: `npx playwright --version`. The script auto-resolves it from the npx cache — no `npm install` needed.
+
+Deployment is automatic: pushing to `main` triggers `.github/workflows/pages.yml`, which publishes to GitHub Pages.
 
 ## Known limitations / future ideas
 

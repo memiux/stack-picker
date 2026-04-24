@@ -1,36 +1,43 @@
 # Stack Picker
 
-Interactive tool for navigating, comparing, and assembling a JavaScript technology stack.
+Interactively browse, compare, and assemble a JavaScript technology stack. Pick tools across 24 categories, spot cross-layer overlaps, catch dependency conflicts, and copy your selections as plain text.
 
-Pick tools from 22 categorized layers, see cross-layer overlaps, get conflict warnings, and export your selections as text.
+Live at **[stack-picker.js.org](https://stack-picker.js.org)**.
+
+![Stack Picker screenshot](og-image.png)
 
 ## Features
 
-- **22 categories** covering the full JS ecosystem: runtime, bundler, UI, meta-framework, styling, testing, deployment, and more
-- **163 tools** with descriptions, alternatives, and homepage links
-- **Cross-layer highlighting** for tools that span multiple categories
-- **Conflict warnings** when tools have missing dependencies or overlapping concerns
-- **Search** to filter tools by name, description, or category
-- **Copy to clipboard** exports your stack as formatted text
-- **Dark theme** with a clean, minimal interface
-- **Zero dependencies** besides Google Fonts CDN
+- **24 categories** — runtime, bundler, UI framework, meta-framework, styling, testing, deployment, and more
+- **190 tools** with descriptions, alternatives, and homepage links
+- **Cross-layer highlighting** — tools that span multiple categories are highlighted wherever they appear
+- **Conflict and dependency warnings** — flags missing requirements and incompatible pairings
+- **Fuzzy search** — filter by tool name, description, or acronym
+- **Fixed stack bar** — selected tools pinned to the bottom, grouped by category, with per-category removal
+- **Copy to clipboard** — exports your full stack as formatted plain text
+- **Keyboard navigation** — Tab, arrow keys, Enter to select, Space for details, `/` for search, `?` for shortcuts
+- **No build step** — plain HTML, CSS, and JS; open `index.html` directly
 
-## Usage
+## Keyboard shortcuts
 
-Open `index.html` in any modern browser, or visit the [GitHub Pages site](https://github.com/nicholasgriffintn/stack-picker).
-
-- **Left-click** a tool pill to select/deselect it
-- **Right-click** a tool pill to view details (description, layers, alternatives, homepage)
-- Selected tools appear in the **stack bar** at the bottom
-- Click **copy** to copy your stack to the clipboard
+| Key | Action |
+|-----|--------|
+| Enter | Toggle tool selection |
+| Space | Open tool detail sheet |
+| ← → | Move between pills in a category |
+| ↑ ↓ | Move between category headers |
+| / | Focus search |
+| ? | Open shortcuts reference |
+| Escape | Close detail / modal, or clear search |
 
 ## Development
 
 ```bash
-make serve
+make serve        # local server at http://localhost:8000
+make screenshot   # regenerate og-image.png (requires npx playwright)
 ```
 
-Opens a local server at `http://localhost:8000` using Python's built-in HTTP server.
+Deployment is automatic — pushing to `main` triggers the GitHub Actions workflow and publishes to GitHub Pages.
 
 ## License
 
