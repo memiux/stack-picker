@@ -6,9 +6,9 @@ Interactive tool for navigating, comparing, and assembling a JavaScript technolo
 
 ```
 index.html          # HTML shell: meta tags (SEO, OG, Twitter cards), links to CSS/JS, page skeleton
-styles.css          # All CSS (~738 lines). Dark theme, custom properties, responsive
-data.js             # Catalog data: CATEGORIES, TOOLS, URLS, CONFLICTS, NOTES. CATALOG_UPDATED_AT stamp at top.
-app.js              # All JS logic (~647 lines). State, rendering, interactions
+styles.css          # All CSS. Dark theme, custom properties, responsive
+data.js             # Catalog data: CATEGORIES, TOOLS, URLS, CONFLICTS, NOTES, PRESETS. CATALOG_UPDATED_AT stamp at top.
+app.js              # All JS logic. State, rendering, interactions
 favicon.svg         # SVG favicon (accent-colored > caret)
 og-image.png        # Open Graph screenshot
 screenshot.js       # Playwright script to capture og-image.png (`make screenshot`)
@@ -53,6 +53,8 @@ All defined as `const` in `data.js`:
 
 - **`NOTES`** — Object mapping category ID → guidance string. One short opinionated note per category shown at the top of the expanded category body.
 
+- **`PRESETS`** — Array of `{ id, label, tools[] }`. Four curated quick-start stacks. `tools` is an array of tool names (must match `TOOLS` entries). Rendered as buttons above the category list; applying a preset clears selections and re-populates from the tool list.
+
 ### State
 
 - `selections` — Object of `{ [categoryId]: Set<toolName> }`. A tool can appear in multiple category sets simultaneously (no deduplication).
@@ -60,6 +62,8 @@ All defined as `const` in `data.js`:
 - `focusedTool` — `string | null`. Tool whose details are shown in the bottom sheet overlay.
 - `searchQuery` — `string`. Filters tools across all categories.
 - `pendingFocus` — `object | null`. Queued focus target (type + catId/tool) restored after the next `render()` DOM rebuild.
+
+`PRESETS` is defined as a `const` in `data.js`. Browser caching can cause a stale `data.js` to be served alongside a fresh `app.js`, breaking references. If `PRESETS` is ever moved, keep it in the same file as its consumers to avoid this split.
 
 ### Key functions
 
@@ -74,11 +78,17 @@ All defined as `const` in `data.js`:
 - `scrollToCategory(catId)` — Expands a category (if collapsed) then scrolls it into view.
 - `toggleCategory(catId)` — Toggles a single category open/closed; called by category header click handlers.
 - `clearSearch()` — Clears the search input and resets `searchQuery` state.
+- `applyPreset(id)` — Clears all selections and populates from the matching `PRESETS` entry, adding each tool to all its layers.
+- `renderPresets()` — Renders the preset button bar into `#presets`. Called once on init (not on every `render()` since presets are static).
+- `encodeHash()` — Serialises current selections as base64: collects all `catId:toolName` pairs in `CATEGORIES` order, joins with `,`, then `btoa()`.
+- `decodeHash(raw)` — Deserialises a base64 string back into `selections`. Validates both catId and toolName against live data; silently skips unknowns.
+- `pushHash()` — Calls `history.replaceState` to keep the URL hash in sync without triggering `hashchange` or polluting browser history.
 - `openShortcuts()` / `closeShortcuts()` — Shows/hides the `#shortcuts-overlay` keyboard help modal.
 - `spawnParticles(x, y)` — Confetti-like particle burst animation triggered on stack copy.
 - `icon(name)` — Returns SVG markup for a named icon from the `ICON_PATHS` map (chevronRight, externalLink, x, triangleAlert, infoCircle).
 - `fuzzyScore(query, tool)` — Ranks a tool against a search query. Returns 0–100; 0 means no match. Checks name, description, acronym, and fuzzy subsequence.
-- `handleSearch(query)` — Fuzzy-matches tools and auto-expands matching categories.
+- `handleSearch(query)` — Fuzzy-matches tools and auto-expands matching categories. Called directly by clear/Escape paths for instant response.
+- `debouncedSearch` — Debounced (90 ms) wrapper around `handleSearch`. Used by the search `oninput` handler to avoid redundant re-renders while typing.
 - `handlePillKey(event, catId, toolName)` — Keyboard handler for pills: Enter toggles selection, Space toggles detail pane, arrows navigate.
 - `handleHeaderKey(event, catId)` — Keyboard handler for category headers: Enter/Space toggles open, arrows navigate between headers and into pills.
 
@@ -94,8 +104,10 @@ All defined as `const` in `data.js`:
 - **Stack bar** (fixed bottom) → appears when ≥1 tool selected. Shows all selections grouped by category with colored chips. `×` removes from that category only.
 - **Copy button** → copies stack as text to clipboard, one line per category
 - **Clear all** → resets everything
-- **Search** → fuzzy-matches tools by name, description, acronym, and layer ID using a ranked scoring algorithm
+- **Search** → fuzzy-matches tools by name, description, acronym, and layer ID using a ranked scoring algorithm. Input is debounced at 90 ms (`debouncedSearch`); clear/Escape paths call `handleSearch` directly for instant response.
 - **Cross-highlighting** — if a tool is selected in one category, it gets a teal border in all other categories it belongs to
+- **Preset bar** — Row of quick-start buttons (`#presets`) rendered above the category list. Clicking one clears current selections and applies the preset. Defined in `PRESETS` inside `data.js`.
+- **URL hash** — Selections are encoded as base64 in the URL hash and updated on every state change via `pushHash()` / `history.replaceState`. Loading a URL with a hash restores the full selection. Browser back/forward is handled via a `hashchange` listener.
 - **Keyboard shortcuts modal** — `#shortcuts-overlay` / `#shortcuts-sheet` overlay listing all keybindings. Triggered by `?` key or the fixed `#help-btn` button (bottom-right corner).
 
 ### Responsive behavior
@@ -169,8 +181,6 @@ Deployment is automatic: pushing to `main` triggers `.github/workflows/pages.yml
 
 These have been discussed but not implemented:
 
-- **Preset stacks** — one-click templates ("React + Next.js starter", "Vue full-stack", "Minimal vanilla")
 - **Export as package.json** — generate a skeleton with selected tools as dependencies
 - **Light/dark mode toggle** — currently dark-only
-- **Persistent state** — selections are lost on page reload (localStorage or URL hash encoding)
 - **Compatibility matrix** — beyond simple warnings, show which tools work well together

@@ -60,6 +60,7 @@ function toggleSelection(catId, toolName) {
 		pill.classList.toggle('selected', sel);
 		pill.classList.toggle('multi-layer', sel && isMultiLayer);
 		pill.classList.toggle('cross-highlight', !sel && nowSelected);
+		pill.setAttribute('aria-pressed', String(sel));
 	});
 
 	for (const layer of affectedLayers) {
@@ -185,6 +186,21 @@ function setFocus(toolName) {
 function clearAll() {
 	for (const key of Object.keys(selections)) selections[key] = new Set();
 	setFocus(null);
+	render();
+}
+
+function applyPreset(id) {
+	const preset = PRESETS.find(p => p.id === id);
+	if (!preset) return;
+	for (const key of Object.keys(selections)) delete selections[key];
+	for (const name of preset.tools) {
+		const tool = TOOLS.find(t => t.name === name);
+		if (!tool) continue;
+		for (const layer of tool.layers) {
+			if (!selections[layer]) selections[layer] = new Set();
+			selections[layer].add(name);
+		}
+	}
 	render();
 }
 
@@ -327,6 +343,12 @@ function clearSearch() {
 	handleSearch("");
 	searchEl.focus();
 }
+
+function debounce(fn, ms) {
+	let t;
+	return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
+}
+const debouncedSearch = debounce(handleSearch, 90);
 
 function handlePillKey(event, catId, toolName) {
 	if (event.key === "Enter") {
@@ -514,7 +536,7 @@ function render() {
 
 			const escapedQ = tool.name.replace(/"/g, '&quot;');
 			const escapedA = tool.name.replace(/'/g, "\\'");
-			html += `<span class="${cls.join(" ")}" data-cat="${cat.id}" data-tool="${escapedQ}" tabindex="0" role="button" onclick="event.stopPropagation(); toggleSelection('${cat.id}', '${escapedA}')" onkeydown="handlePillKey(event, '${cat.id}', '${escapedA}')">`;
+			html += `<span class="${cls.join(" ")}" data-cat="${cat.id}" data-tool="${escapedQ}" tabindex="0" role="button" aria-pressed="${selected}" onclick="event.stopPropagation(); toggleSelection('${cat.id}', '${escapedA}')" onkeydown="handlePillKey(event, '${cat.id}', '${escapedA}')">`;
 			html += tool.name;
 			html += `<button class="pill-info" onclick="event.stopPropagation(); setFocus('${escapedA}')" tabindex="-1" aria-label="Details for ${escapedQ}">${icon('infoCircle', 12)}</button>`;
 			html += `</span>`;
@@ -648,11 +670,46 @@ function renderStack(scrollToKey) {
 		warningsEl.innerHTML = "";
 		warningsEl.style.display = "none";
 	}
+
+	pushHash();
 }
 
 function removeFromStackCat(catId, toolName) {
 	if (selections[catId]) selections[catId].delete(toolName);
 	render();
+}
+
+function encodeHash() {
+	const pairs = [];
+	for (const cat of CATEGORIES) {
+		const sel = selections[cat.id];
+		if (!sel || sel.size === 0) continue;
+		for (const name of sel) pairs.push(`${cat.id}:${name}`);
+	}
+	return pairs.length ? btoa(pairs.join(',')) : '';
+}
+
+function decodeHash(raw) {
+	if (!raw) return;
+	try {
+		const decoded = atob(raw);
+		for (const pair of decoded.split(',')) {
+			const sep = pair.indexOf(':');
+			if (sep < 1) continue;
+			const catId = pair.slice(0, sep);
+			const toolName = pair.slice(sep + 1);
+			if (!CATEGORIES.find(c => c.id === catId)) continue;
+			if (!TOOLS.find(t => t.name === toolName)) continue;
+			if (!selections[catId]) selections[catId] = new Set();
+			selections[catId].add(toolName);
+		}
+	} catch {}
+}
+
+function pushHash() {
+	const encoded = encodeHash();
+	const target = encoded ? `#${encoded}` : location.pathname + location.search;
+	if (location.hash.slice(1) !== encoded) history.replaceState(null, '', target);
 }
 
 const SHORTCUTS = [
@@ -691,6 +748,13 @@ function closeShortcuts() {
 	overlay.addEventListener('animationend', (e) => {
 		if (e.animationName === 'fadeOut') overlay.classList.remove('open', 'closing');
 	}, { once: true });
+}
+
+function renderPresets() {
+	const el = document.getElementById('presets');
+	if (!el) return;
+	el.innerHTML = `<span class="presets-label">quick start</span>` +
+		PRESETS.map(p => `<button class="preset-btn" onclick="applyPreset('${p.id}')">${p.label}</button>`).join('');
 }
 
 document.addEventListener("keydown", (event) => {
@@ -736,4 +800,12 @@ document.addEventListener("keydown", (event) => {
 	}
 });
 
+decodeHash(location.hash.slice(1));
+renderPresets();
 render();
+
+window.addEventListener('hashchange', () => {
+	for (const key of Object.keys(selections)) delete selections[key];
+	decodeHash(location.hash.slice(1));
+	render();
+});

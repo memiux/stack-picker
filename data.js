@@ -565,3 +565,10 @@ const NOTES = {
 	icons: "Lucide or Heroicons for a clean default. Iconify if you want one API for any icon set. Phosphor for weight variants.",
 	misc: "Pick as needed. date-fns or Day.js for dates. Lodash/es-toolkit for utilities. i18next for i18n. Pino for fast logging.",
 };
+
+const PRESETS = [
+	{ id: "next",     label: "Next.js",  tools: ["Next.js", "React", "TypeScript", "Tailwind", "Prisma", "Auth.js (NextAuth)", "Vercel"] },
+	{ id: "vite-spa", label: "Vite SPA", tools: ["Vite", "React", "TypeScript", "TanStack Router", "TanStack Query", "Zustand", "Tailwind", "Vitest"] },
+	{ id: "node-api", label: "Node API", tools: ["Node.js", "TypeScript", "Fastify", "Drizzle", "Zod", "Vitest"] },
+	{ id: "nuxt",     label: "Nuxt",     tools: ["Nuxt", "Vue", "TypeScript", "Tailwind", "Pinia", "Vitest"] },
+];

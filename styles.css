@@ -788,6 +788,45 @@ header p {
 	text-align: left;
 }
 
+/* Preset bar */
+#presets {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin-bottom: 10px;
+	flex-wrap: wrap;
+}
+
+.presets-label {
+	font-family: var(--sans);
+	font-size: 11px;
+	color: var(--text-dim);
+	text-transform: uppercase;
+	letter-spacing: 0.6px;
+	white-space: nowrap;
+	margin-right: 2px;
+}
+
+.preset-btn {
+	font-family: var(--sans);
+	font-size: 12px;
+	padding: 5px 11px;
+	border-radius: 6px;
+	border: 2px solid var(--border);
+	background: var(--bg-card);
+	color: var(--text-muted);
+	cursor: pointer;
+	transition: border-color 0.15s, color 0.15s;
+	user-select: none;
+}
+
+@media (hover: hover) {
+	.preset-btn:hover {
+		border-color: var(--accent);
+		color: var(--accent);
+	}
+}
+
 @media (max-width: 768px) {
 	.app {
 		grid-template-columns: 1fr;
