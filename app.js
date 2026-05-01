@@ -61,6 +61,10 @@ function toggleSelection(catId, toolName) {
 		pill.classList.toggle('multi-layer', sel && isMultiLayer);
 		pill.classList.toggle('cross-highlight', !sel && nowSelected);
 		pill.setAttribute('aria-pressed', String(sel));
+		pill.classList.remove('pill-toggled');
+		void pill.offsetWidth;
+		pill.classList.add('pill-toggled');
+		pill.addEventListener('animationend', () => pill.classList.remove('pill-toggled'), { once: true });
 	});
 
 	for (const layer of affectedLayers) {
@@ -116,9 +120,9 @@ function scrollToCategory(catId) {
 }
 
 function flashElement(el, cls = 'scroll-flash') {
-	if (_flashTimer && _flashTimer.el !== el) {
+	if (_flashTimer) {
 		clearTimeout(_flashTimer.timerId);
-		_flashTimer.el.classList.remove(_flashTimer.cls);
+		if (_flashTimer.el !== el) _flashTimer.el.classList.remove(_flashTimer.cls);
 	}
 	el.classList.remove(cls);
 	void el.offsetWidth;
@@ -143,8 +147,23 @@ function toggleCategory(catId) {
 			?.closest('.category')?.querySelector('.cat-body');
 		if (body) {
 			body.classList.add('opening');
-			setTimeout(() => body.classList.remove('opening'), 180);
+			setTimeout(() => body.classList.remove('opening'), 200);
 		}
+		requestAnimationFrame(() => {
+			const el = document.querySelector(`.cat-header[data-cat="${catId}"]`)?.closest('.category');
+			if (!el) return;
+			const HEADROOM = 80;
+			const MARGIN = 16;
+			const rect = el.getBoundingClientRect();
+			const viewTop = HEADROOM;
+			const viewBottom = window.innerHeight - MARGIN;
+			if (rect.top >= viewTop && rect.bottom <= viewBottom) return;
+			const fitsInViewport = el.offsetHeight <= viewBottom - viewTop;
+			const scrollY = fitsInViewport && rect.bottom > viewBottom
+				? window.scrollY + rect.bottom - viewBottom
+				: window.scrollY + rect.top - viewTop;
+			window.scrollTo({ top: Math.max(0, scrollY), behavior: 'smooth' });
+		});
 	}
 }
 
@@ -192,6 +211,13 @@ function clearAll() {
 function applyPreset(id) {
 	const preset = PRESETS.find(p => p.id === id);
 	if (!preset) return;
+	const btn = document.querySelector(`.preset-btn[data-preset="${id}"]`);
+	if (btn) {
+		btn.classList.remove('preset-pressing');
+		void btn.offsetWidth;
+		btn.classList.add('preset-pressing');
+		btn.addEventListener('animationend', () => btn.classList.remove('preset-pressing'), { once: true });
+	}
 	for (const key of Object.keys(selections)) delete selections[key];
 	for (const name of preset.tools) {
 		const tool = TOOLS.find(t => t.name === name);
@@ -558,6 +584,10 @@ function render() {
 	pendingFocus = null;
 
 	catsEl.innerHTML = html;
+	catsEl.querySelectorAll('.cat-header').forEach(h => h.classList.add('instant'));
+	requestAnimationFrame(() => requestAnimationFrame(() =>
+		catsEl.querySelectorAll('.cat-header').forEach(h => h.classList.remove('instant'))
+	));
 
 	// Restore focus after DOM rebuild
 	if (savedFocus) {
@@ -633,6 +663,8 @@ function renderStack(scrollToKey) {
 				const CHIP_HEADROOM = 12;
 				if (eRect.bottom > cRect.bottom) stackItemsEl.scrollTop += eRect.bottom - cRect.bottom + CHIP_HEADROOM;
 				else if (eRect.top < cRect.top) stackItemsEl.scrollTop -= cRect.top - eRect.top + CHIP_HEADROOM;
+				el.classList.add('chip-entering');
+				el.addEventListener('animationend', () => el.classList.remove('chip-entering'), { once: true });
 				requestAnimationFrame(() => flashElement(el, 'chip-flash'));
 			}
 		}
@@ -754,7 +786,7 @@ function renderPresets() {
 	const el = document.getElementById('presets');
 	if (!el) return;
 	el.innerHTML = `<span class="presets-label">quick start</span>` +
-		PRESETS.map(p => `<button class="preset-btn" onclick="applyPreset('${p.id}')">${p.label}</button>`).join('');
+		PRESETS.map(p => `<button class="preset-btn" data-preset="${p.id}" onclick="applyPreset('${p.id}')">${p.label}</button>`).join('');
 }
 
 document.addEventListener("keydown", (event) => {
