@@ -9,7 +9,6 @@
 	--text-dim: #4a4a4a;
 	--accent: #F7DF1E;
 	--accent-dim: rgba(247, 223, 30, 0.12);
-	--brand: #F7DF1E;
 	--green: #56C870;
 	--green-dim: rgba(86, 200, 112, 0.12);
 	--amber: #FF9800;
@@ -64,7 +63,7 @@ header h1 {
 	margin-bottom: 8px;
 }
 
-header h1 span { color: var(--brand); }
+header h1 span { color: var(--accent); }
 
 header p {
 	color: var(--text-muted);
@@ -450,11 +449,6 @@ header p {
 	padding: 6px 0 7px;
 	border-bottom: 2px solid var(--border);
 	margin-bottom: 14px;
-}
-
-/* Stack summary */
-.stack-summary {
-	display: block;
 }
 
 .stack-bar {

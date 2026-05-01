@@ -142,29 +142,28 @@ function toggleCategory(catId) {
 	if (opening) expandedCats.add(catId);
 	else expandedCats.delete(catId);
 	render();
-	if (opening) {
-		const body = document.querySelector(`.cat-header[data-cat="${catId}"]`)
-			?.closest('.category')?.querySelector('.cat-body');
-		if (body) {
-			body.classList.add('opening');
-			setTimeout(() => body.classList.remove('opening'), 200);
-		}
-		requestAnimationFrame(() => {
-			const el = document.querySelector(`.cat-header[data-cat="${catId}"]`)?.closest('.category');
-			if (!el) return;
-			const HEADROOM = 80;
-			const MARGIN = 16;
-			const rect = el.getBoundingClientRect();
-			const viewTop = HEADROOM;
-			const viewBottom = window.innerHeight - MARGIN;
-			if (rect.top >= viewTop && rect.bottom <= viewBottom) return;
-			const fitsInViewport = el.offsetHeight <= viewBottom - viewTop;
-			const scrollY = fitsInViewport && rect.bottom > viewBottom
-				? window.scrollY + rect.bottom - viewBottom
-				: window.scrollY + rect.top - viewTop;
-			window.scrollTo({ top: Math.max(0, scrollY), behavior: 'smooth' });
-		});
+	if (!opening) return;
+
+	const el = document.querySelector(`.cat-header[data-cat="${catId}"]`)?.closest('.category');
+	const body = el?.querySelector('.cat-body');
+	if (body) {
+		body.classList.add('opening');
+		setTimeout(() => body.classList.remove('opening'), 200);
 	}
+	requestAnimationFrame(() => {
+		if (!el) return;
+		const HEADROOM = 80;
+		const MARGIN = 16;
+		const rect = el.getBoundingClientRect();
+		const viewTop = HEADROOM;
+		const viewBottom = window.innerHeight - MARGIN;
+		if (rect.top >= viewTop && rect.bottom <= viewBottom) return;
+		const fitsInViewport = el.offsetHeight <= viewBottom - viewTop;
+		const scrollY = fitsInViewport && rect.bottom > viewBottom
+			? window.scrollY + rect.bottom - viewBottom
+			: window.scrollY + rect.top - viewTop;
+		window.scrollTo({ top: Math.max(0, scrollY), behavior: 'smooth' });
+	});
 }
 
 function setFocus(toolName) {
@@ -350,8 +349,7 @@ function fuzzyScore(query, tool) {
 
 function handleSearch(query) {
 	searchQuery = query.toLowerCase().trim();
-	const clearBtn = document.getElementById("search-clear");
-	if (clearBtn) clearBtn.classList.toggle("visible", query.length > 0);
+	searchClearBtn.classList.toggle("visible", query.length > 0);
 	if (searchQuery) {
 		for (const cat of CATEGORIES) {
 			const tools = TOOLS.filter(t => t.layers.includes(cat.id));
@@ -364,7 +362,6 @@ function handleSearch(query) {
 }
 
 function clearSearch() {
-	const searchEl = document.getElementById("search");
 	searchEl.value = "";
 	handleSearch("");
 	searchEl.focus();
@@ -534,10 +531,9 @@ function render() {
 		const isOpen = expandedCats.has(cat.id);
 		const catSelections = selections[cat.id] || new Set();
 		const hasSel = catSelections.size > 0;
-		const isOverlap = (t) => t.layers.length > 1;
 		const isCrossHighlight = (t) => {
 			if (catSelections.has(t.name)) return false;
-			return isToolSelectedAnywhere(t.name);
+			return selectedNames.has(t.name);
 		};
 
 		html += `<div class="category ${isOpen ? "open" : ""} ${hasSel ? "has-selection" : ""}">`;
@@ -554,7 +550,6 @@ function render() {
 		for (const tool of filteredTools) {
 			const selected = catSelections.has(tool.name);
 			const cross = isCrossHighlight(tool);
-			const overlap = isOverlap(tool);
 			const cls = ["pill"];
 			if (selected) cls.push("selected");
 			if (selected && tool.layers.length > 1) cls.push("multi-layer");
@@ -575,9 +570,9 @@ function render() {
 	const active = document.activeElement;
 	let savedFocus = pendingFocus;
 	if (!savedFocus && active) {
-		if (active.dataset && active.dataset.tool) {
+		if (active.dataset.tool) {
 			savedFocus = { type: "pill", catId: active.dataset.cat, tool: active.dataset.tool };
-		} else if (active.dataset && active.dataset.cat && active.classList.contains("cat-header")) {
+		} else if (active.dataset.cat && active.classList.contains("cat-header")) {
 			savedFocus = { type: "header", catId: active.dataset.cat };
 		}
 	}
@@ -607,11 +602,7 @@ function render() {
 		}
 	}
 
-	const expandAllBtn = document.getElementById('expand-all-btn');
-	if (expandAllBtn) {
-		const allExpanded = CATEGORIES.every(c => expandedCats.has(c.id));
-		expandAllBtn.textContent = allExpanded ? 'collapse all' : 'expand all';
-	}
+	expandAllBtn.textContent = CATEGORIES.every(c => expandedCats.has(c.id)) ? 'collapse all' : 'expand all';
 
 	renderStack();
 }
@@ -621,24 +612,19 @@ function renderStack(scrollToKey) {
 	const stackCountEl = document.getElementById("stack-count");
 	const stackActionsEl = document.getElementById("stack-actions");
 
-	const allSelected = [];
+	let totalLayers = 0;
+	const uniqueNames = new Set();
+	const groups = [];
 	for (const cat of CATEGORIES) {
-		const catSel = selections[cat.id] || new Set();
-		for (const name of catSel) {
-			allSelected.push({ name, catId: cat.id, catName: cat.name });
-		}
+		const catSel = selections[cat.id];
+		if (!catSel || catSel.size === 0) continue;
+		totalLayers += catSel.size;
+		for (const name of catSel) uniqueNames.add(name);
+		groups.push({ cat, tools: [...catSel] });
 	}
 
-	if (allSelected.length > 0) {
-		const uniqueTools = new Set(allSelected.map(i => i.name));
-		stackCountEl.textContent = `${uniqueTools.size} tool${uniqueTools.size !== 1 ? "s" : ""} across ${allSelected.length} layer${allSelected.length !== 1 ? "s" : ""}`;
-
-		const groups = [];
-		for (const cat of CATEGORIES) {
-			const catSel = selections[cat.id];
-			if (!catSel || catSel.size === 0) continue;
-			groups.push({ cat, tools: [...catSel] });
-		}
+	if (totalLayers > 0) {
+		stackCountEl.textContent = `${uniqueNames.size} tool${uniqueNames.size !== 1 ? "s" : ""} across ${totalLayers} layer${totalLayers !== 1 ? "s" : ""}`;
 
 		stackItemsEl.innerHTML = groups.map(({ cat, tools }) =>
 			`<div class="stack-group">` +
@@ -758,7 +744,6 @@ const SHORTCUTS = [
 ];
 
 function openShortcuts() {
-	const overlay = document.getElementById('shortcuts-overlay');
 	const body = document.getElementById('shortcuts-body');
 	body.innerHTML = SHORTCUTS.map(s =>
 		`<div class="shortcut-row"><span class="shortcut-desc">${s.desc}</span><span class="shortcut-key">${s.key}</span></div>`
@@ -770,15 +755,14 @@ function openShortcuts() {
 	].map(l =>
 		`<div class="legend-row"><span class="legend-swatch" style="background:${l.bg};border:2px solid ${l.border}"></span><span class="legend-desc">${l.desc}</span></div>`
 	).join('');
-	overlay.classList.remove('closing');
-	overlay.classList.add('open');
+	shortcutsOverlay.classList.remove('closing');
+	shortcutsOverlay.classList.add('open');
 }
 
 function closeShortcuts() {
-	const overlay = document.getElementById('shortcuts-overlay');
-	overlay.classList.add('closing');
-	overlay.addEventListener('animationend', (e) => {
-		if (e.animationName === 'fadeOut') overlay.classList.remove('open', 'closing');
+	shortcutsOverlay.classList.add('closing');
+	shortcutsOverlay.addEventListener('animationend', (e) => {
+		if (e.animationName === 'fadeOut') shortcutsOverlay.classList.remove('open', 'closing');
 	}, { once: true });
 }
 
@@ -789,12 +773,15 @@ function renderPresets() {
 		PRESETS.map(p => `<button class="preset-btn" data-preset="${p.id}" onclick="applyPreset('${p.id}')">${p.label}</button>`).join('');
 }
 
+const searchEl = document.getElementById('search');
+const searchClearBtn = document.getElementById('search-clear');
+const shortcutsOverlay = document.getElementById('shortcuts-overlay');
+const expandAllBtn = document.getElementById('expand-all-btn');
+
 document.addEventListener("keydown", (event) => {
-	const searchEl = document.getElementById("search");
 	const inInput = document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "TEXTAREA";
 
 	if (event.key === "Escape") {
-		const shortcutsOverlay = document.getElementById('shortcuts-overlay');
 		if (shortcutsOverlay.classList.contains('open')) {
 			closeShortcuts();
 		} else if (focusedTool) {
@@ -825,7 +812,6 @@ document.addEventListener("keydown", (event) => {
 
 	if (event.key === "?" && !inInput) {
 		event.preventDefault();
-		const shortcutsOverlay = document.getElementById('shortcuts-overlay');
 		if (shortcutsOverlay.classList.contains('open')) closeShortcuts();
 		else openShortcuts();
 		return;
