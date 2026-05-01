@@ -26,9 +26,9 @@ CLAUDE.md           # This file
 
 Three files compose the app:
 
-1. **`styles.css`** — Dark theme with CSS custom properties. JavaScript-inspired palette: pure charcoal base (`#111111`/`#1a1a1a`), JS yellow accent (`#F7DF1E`), Node.js green (`#56C870`), React cyan (`#61DAFB`) for cross-highlight, orange (`#FF9800`) for warnings. Inter for all UI text (loaded via Google Fonts alongside DM Sans). All borders are 2px. Color system uses named vars (`--accent`, `--green`, `--amber`, `--teal`) each with a solid and `-dim` (alpha) variant. Stack chips use `.stack-group-chips .stack-chip` for uniform accent coloring — there is no per-category `.sc-{id}` class system.
+1. **`styles.css`** — Dark theme with CSS custom properties. JavaScript-inspired palette: pure charcoal base (`#111111`/`#1a1a1a`), JS yellow accent (`#F7DF1E`), Node.js green (`#56C870`), React cyan (`#61DAFB`) for cross-highlight, orange (`#FF9800`) for warnings. Inter for all UI text (loaded via Google Fonts alongside DM Sans). All borders are 2px. Color system uses named vars (`--accent`, `--green`, `--amber`, `--teal`, `--red`) each with a solid and `-dim` (alpha) variant. Stack chips use `.stack-group-chips .stack-chip` for uniform accent coloring — there is no per-category `.sc-{id}` class system.
 
-2. **`index.html`** — Static skeleton: search input, `#categories` container (populated by JS), the fixed-bottom `#stack-summary` bar, and the `#detail-overlay` / `#detail-sheet` bottom sheet used for tool details. Includes meta tags for SEO and Open Graph.
+2. **`index.html`** — Static skeleton: search input, `#categories` container (populated by JS), the sticky-sidebar `#stack-summary` panel, and the `#detail-overlay` / `#detail-sheet` modal used for tool details. Includes meta tags for SEO and Open Graph.
 
 3. **`app.js`** — All logic. No framework, no modules, plain DOM manipulation via `innerHTML` re-renders. Key data structures and functions described below.
 
@@ -101,7 +101,7 @@ All defined as `const` in `data.js`:
 - **`/`** → focus the search input (when not already in an input)
 - **`?`** → open the keyboard shortcuts help modal
 - **Escape** → close detail pane / shortcuts modal, or clear/blur search
-- **Stack bar** (fixed bottom) → appears when ≥1 tool selected. Shows all selections grouped by category with colored chips. `×` removes from that category only.
+- **Stack bar** (sticky sidebar) → always visible. Shows all selections grouped by category with colored chips. Copy and clear actions appear when ≥1 tool is selected. `×` removes a tool from that category only.
 - **Copy button** → copies stack as text to clipboard, one line per category
 - **Clear all** → resets everything
 - **Search** → fuzzy-matches tools by name, description, acronym, and layer ID using a ranked scoring algorithm. Input is debounced at 90 ms (`debouncedSearch`); clear/Escape paths call `handleSearch` directly for instant response.
@@ -117,7 +117,6 @@ All defined as `const` in `data.js`:
 - Desktop: stack summary items have `max-height: 60vh` with internal scroll
 - All `:hover` rules are wrapped in `@media (hover: hover)` to prevent stuck-hover on touch devices
 - Detail sheet: fixed bottom sheet on mobile, centered floating card on desktop (≥768px). Backdrop click or Escape closes it.
-- `ResizeObserver` + `requestAnimationFrame` dynamically adjusts page bottom padding to prevent stack bar from covering content
 
 ## Code style
 
@@ -132,8 +131,8 @@ All defined as `const` in `data.js`:
 - **No deduplication** — tools appear in every selected category in both the stack bar and copied text. This is intentional so users see at a glance which tool covers each layer.
 - **Dark theme only** — no light mode toggle currently. All colors are hardcoded dark values, not CSS `prefers-color-scheme`.
 - **ⓘ info button for details** — small icon appended inside each pill. Hidden until pill hover on desktop (`@media (hover: hover)`), always subtly visible (opacity 0.65) on touch. Opens a fixed bottom sheet so no layout reflow occurs.
-- **Stack chips use uniform accent color** — `.stack-group-chips .stack-chip` applies `--blush`/`--blush-dim` (soft JS yellow) to all stack bar chips. There is no per-category color system. The chips container class is `stack-group-chips` (not `stack-chips`). The × remove button inside each chip uses class `.chip-remove`.
-- **`--pink`/`--pink-dim` and `--coral`/`--coral-dim` do not exist** — these vars were removed when the per-category `.sc-{id}` color system was dropped. The semantic palette is `--accent`, `--green`, `--amber`, `--teal` only (plus `--blush` for stack chips and `--red` for errors). The entire color system lives in the `:root` block of `styles.css` — a palette swap only requires editing that block.
+- **Stack chips use accent/amber colors** — `.stack-group-chips .stack-chip` applies `--accent`/`--accent-dim` (yellow) for single-layer tools and `--amber`/`--amber-dim` (orange) for multi-layer tools. There is no per-category color system. The chips container class is `stack-group-chips` (not `stack-chips`). The × remove button inside each chip uses class `.chip-remove`.
+- **`--pink`/`--pink-dim` and `--coral`/`--coral-dim` do not exist** — these vars were removed when the per-category `.sc-{id}` color system was dropped. The semantic palette is `--accent`, `--green`, `--amber`, `--teal`, `--red` only (each with a solid and `-dim` alpha variant). The entire color system lives in the `:root` block of `styles.css` — a palette swap only requires editing that block.
 - **innerHTML re-renders** — the entire categories DOM is rebuilt on each render(). This is fine for the current scale (~200 elements). If performance becomes an issue, switch to targeted DOM updates.
 - **Detail sheet is outside render()** — `setFocus()` writes directly to `#detail-sheet` innerHTML and toggles `.open` on `#detail-overlay`. This avoids flickering and scroll-jump caused by inline expansion inside the categories list.
 
