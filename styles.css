@@ -302,6 +302,12 @@ header p {
 	100% { box-shadow: none; border-color: var(--border); }
 }
 
+@keyframes scrollFlashSelected {
+	0%   { box-shadow: 0 0 0 3px var(--teal), 0 0 0 2px var(--teal-dim); border-color: var(--teal); }
+	55%  { box-shadow: 0 0 0 3px var(--teal), 0 0 0 2px var(--teal-dim); border-color: var(--teal); }
+	100% { box-shadow: 0 0 0 2px var(--accent-dim); border-color: var(--accent); }
+}
+
 @keyframes chipFlash {
 	0%   { box-shadow: inset 0 0 0 2px var(--teal); }
 	55%  { box-shadow: inset 0 0 0 2px var(--teal); }
@@ -309,6 +315,7 @@ header p {
 }
 
 .category.scroll-flash { animation: scrollFlash 0.85s ease forwards; }
+.category.has-selection.scroll-flash { animation: scrollFlashSelected 0.85s ease forwards; }
 
 .stack-chip.chip-flash { animation: chipFlash 0.85s ease forwards; }
 
@@ -554,7 +561,6 @@ header p {
 	align-items: center;
 	gap: 6px;
 	user-select: none;
-	animation: chipIn 0.13s ease-out both;
 }
 
 

@@ -588,8 +588,6 @@ function renderStack(scrollToKey) {
 			groups.push({ cat, tools: [...catSel] });
 		}
 
-		const existingChipKeys = new Set([...stackItemsEl.querySelectorAll('.stack-chip[data-key]')].map(el => el.dataset.key));
-
 		stackItemsEl.innerHTML = groups.map(({ cat, tools }) =>
 			`<div class="stack-group">` +
 			`<span class="stack-group-label" onclick="scrollToCategory('${cat.id}')">${cat.name}</span>` +
@@ -604,10 +602,6 @@ function renderStack(scrollToKey) {
 			}).join("") +
 			`</div></div>`
 		).join("");
-
-		stackItemsEl.querySelectorAll('.stack-chip[data-key]').forEach(el => {
-			if (existingChipKeys.has(el.dataset.key)) el.style.animation = 'none';
-		});
 
 		if (scrollToKey) {
 			const el = stackItemsEl.querySelector(`.stack-chip[data-key="${scrollToKey}"]`);
